@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>加水降度物理 Proofing &amp; Dilution Physics</title>
+<style>
+:root{--bg:#10161c;--panel:#1a232e;--panel2:#232f3d;--ink:#eaf2f8;--mut:#a9bfd1;--acc:#e0a33c;--acc2:#4db6d9;--line:#33465c;--bad:#b3261e}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;background:var(--bg);color:var(--ink);line-height:1.55}
+.age{background:var(--bad);color:#fff;text-align:center;font-weight:800;font-size:clamp(18px,4.5vw,28px);padding:14px 10px;letter-spacing:.08em}
+header,main,footer{max-width:1080px;margin:auto;padding-left:16px;padding-right:16px}
+header{padding-top:22px}h1{margin:0;font-size:clamp(26px,6vw,42px)}h1 small{display:block;font-size:.45em;color:var(--acc);letter-spacing:.12em}
+.sub{color:var(--mut)}.tag{display:inline-block;background:#4a3510;color:#ffe1a3;border:1px solid var(--acc);border-radius:999px;padding:2px 10px;font-size:13px;font-weight:700}
+main{padding-top:14px;padding-bottom:30px;display:grid;gap:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+label{display:block;font-size:14px;color:var(--mut)}label b{color:var(--ink);float:right}
+input[type=range]{width:100%;accent-color:var(--acc)}
+button{background:var(--panel2);color:var(--ink);border:1px solid var(--acc);border-radius:999px;padding:7px 14px;cursor:pointer;margin:3px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.kpi{background:var(--panel2);border-radius:12px;padding:12px;text-align:center}.kpi .v{font-size:23px;font-weight:800;color:var(--acc)}.kpi .k{font-size:13px;color:var(--mut)}
+table{width:100%;border-collapse:collapse;font-size:13px;display:block;overflow-x:auto}th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}th:first-child,td:first-child{text-align:left}th{color:var(--acc)}
+canvas{width:100%;height:270px;background:#0b1016;border-radius:10px}.note{font-size:13px;color:var(--mut)}
+footer{padding-top:18px;padding-bottom:34px;color:var(--mut);font-size:13px;border-top:1px solid var(--line)}
+.warn{color:#ffb59d;font-weight:700}.ok{color:#9fe0b0;font-weight:700}
+</style>
+</head>
+<body>
+<div class="age">⚠ 未滿十八歲禁止飲酒</div>
+<header><h1>加水降度物理<small>PROOFING &amp; DILUTION PHYSICS</small></h1>
+<p class="sub">乙醇—水非理想混合的體積收縮、精確降度計算、低溫霧化／絮狀沉澱（chill haze / floc），以及加水釋放香氣的膠束（micelle）模型。 <span class="tag">示意模型</span></p></header>
+<main>
+<section class="card"><h2>情境預設</h2><div id="presets"></div></section>
+
+<section class="card"><h2>降度參數</h2><div class="grid" id="controls"></div>
+<p class="note">密度採 20°C 乙醇—水混合物查表內插（質量分率表）；體積收縮來自氫鍵網絡重組——混合後總體積小於兩者相加。</p></section>
+
+<section class="card"><h2>降度結果（20°C 基準）</h2><div class="kpis" id="kpis"></div>
+<p id="verdict"></p><div id="tableWrap"></div></section>
+
+<section class="card"><h2>體積收縮 vs 目標濃度</h2><canvas id="chartContract" width="960" height="270"></canvas>
+<p class="note">把原酒降到不同目標 ABV 時「消失」的體積（mL / 每公升原酒）。收縮在中濃度區最明顯。</p></section>
+
+<section class="card"><h2>冷霧／絮狀沉澱風險</h2><div class="kpis" id="hazeKpis"></div>
+<canvas id="chartHaze" width="960" height="270"></canvas>
+<p class="note">脂肪酸乙酯（月桂酸乙酯等）在低酒精、低溫下溶解度驟降而析出，形成冷霧；嚴重時聚集為絮狀物（floc）。冷凝過濾（chill filtration）可移除部分酯類，但也會帶走部分風味物質——本頁為示意模型。</p></section>
+
+<section class="card"><h2>加水釋香：膠束模型</h2><canvas id="chartAroma" width="960" height="270"></canvas>
+<p class="note" id="aromaNote"></p>
+<p class="note">疏水性香氣分子（癒創木酚、酯類、內酯）在高酒精時溶於乙醇本體；加水後被推向液面與膠束狀聚集體介面，頂空（headspace）釋放先升後降——這就是「加幾滴水香氣打開」的示意解釋。稀釋過頭則總量太低、香氣反而變淡。</p></section>
+
+<section class="card"><h2>模型說明</h2>
+<p>純乙醇體積守恆：V<sub>終</sub>=V<sub>原</sub>·ABV<sub>原</sub>/ABV<sub>目標</sub>。加水質量由質量守恆與兩端密度求得：m<sub>水</sub>=V<sub>終</sub>ρ<sub>終</sub>−V<sub>原</sub>ρ<sub>原</sub>，加水體積=m<sub>水</sub>/ρ<sub>水</sub>；收縮=(V<sub>原</sub>+V<sub>水</sub>)−V<sub>終</sub> &gt; 0。酯溶解度模型 S=S<sub>0</sub>·e<sup>a(ABV−40)</sup>·e<sup>b(T−20)</sup>（示意模型）。</p></section>
+</main>
+<footer><p><strong>未滿十八歲禁止飲酒。</strong>飲酒過量，有害健康；酒後不開車。</p>
+<p>免責聲明：本站為非營利教育用途之示意模型。密度表為 20°C 近似值，冷霧與釋香曲線為簡化示意，不代表任何實際產品之檢測結果；實際降度作業請依專業量測（酒精計溫度校正、官方換算表）執行。本站不構成飲酒、生產或採購建議。</p></footer>
+<script>
+"use strict";
+/* Ethanol-water density at 20C vs mass fraction (standard table, approx.) */
+var RHO_ETHANOL=0.78934, RHO_WATER=0.99823;
+var DENSITY_TABLE=[ /* [mass fraction, g/mL] */
+ [0,0.99823],[0.1,0.98187],[0.2,0.96864],[0.3,0.95382],[0.4,0.93518],
+ [0.5,0.91384],[0.6,0.89113],[0.7,0.86766],[0.8,0.84344],[0.9,0.81797],[1,0.78934]
+];
+function clamp(x,a,b){return Math.min(b,Math.max(a,x));}
+function densityFromMassFrac(w){
+  w=clamp(w,0,1);
+  for(var i=1;i<DENSITY_TABLE.length;i++){
+    if(w<=DENSITY_TABLE[i][0]){
+      var a=DENSITY_TABLE[i-1],b=DENSITY_TABLE[i];
+      return a[1]+(b[1]-a[1])*(w-a[0])/(b[0]-a[0]);
+    }
+  }
+  return RHO_ETHANOL;
+}
+function abvFromMassFrac(w){return 100*w*densityFromMassFrac(w)/RHO_ETHANOL;}
+function massFracFromAbv(abv){
+  abv=clamp(abv,0,100);
+  var lo=0,hi=1;
+  for(var i=0;i<60;i++){var mid=(lo+hi)/2;
+    if(abvFromMassFrac(mid)<abv)lo=mid;else hi=mid;}
+  return (lo+hi)/2;
+}
+function densityFromAbv(abv){return densityFromMassFrac(massFracFromAbv(abv));}
+/* Ideal (no-contraction) water volume: exact textbook dilution. */
+function waterIdealMl(volumeMl,abvFrom,abvTo){
+  if(abvTo<=0||abvTo>=abvFrom)return 0;
+  return volumeMl*(abvFrom/abvTo-1);
+}
+/* Full proofing calculation with volume contraction. */
+function dilute(volumeMl,abvFrom,abvTo){
+  volumeMl=Math.max(0,volumeMl);
+  if(abvTo<=0||abvTo>=abvFrom){
+    return {volumeMl:volumeMl,abvFrom:abvFrom,abvTo:abvFrom,finalVolumeMl:volumeMl,
+      waterMl:0,waterIdealMl:0,contractionMl:0,contractionPct:0,
+      ethanolMl:volumeMl*abvFrom/100,massFromG:volumeMl*densityFromAbv(abvFrom),
+      massFinalG:volumeMl*densityFromAbv(abvFrom),waterMassG:0,
+      densityFrom:densityFromAbv(abvFrom),densityTo:densityFromAbv(abvFrom)};
+  }
+  var ethanolMl=volumeMl*abvFrom/100;              /* pure ethanol, conserved */
+  var finalVolumeMl=ethanolMl/(abvTo/100);
+  var rhoFrom=densityFromAbv(abvFrom),rhoTo=densityFromAbv(abvTo);
+  var massFrom=volumeMl*rhoFrom, massFinal=finalVolumeMl*rhoTo;
+  var waterMass=massFinal-massFrom;
+  var waterMl=waterMass/RHO_WATER;
+  var contraction=(volumeMl+waterMl)-finalVolumeMl;
+  return {volumeMl:volumeMl,abvFrom:abvFrom,abvTo:abvTo,finalVolumeMl:finalVolumeMl,
+    waterMl:waterMl,waterIdealMl:waterIdealMl(volumeMl,abvFrom,abvTo),
+    contractionMl:contraction,
+    contractionPct:100*contraction/(volumeMl+waterMl),
+    ethanolMl:ethanolMl,massFromG:massFrom,massFinalG:massFinal,waterMassG:waterMass,
+    densityFrom:rhoFrom,densityTo:rhoTo};
+}
+/* Chill haze / floc 示意模型:
+   ester solubility limit mg/L rises steeply with ABV and temperature. */
+function esterSolubility(abv,tempC){
+  return 55*Math.exp(0.085*(abv-40))*Math.exp(0.075*(tempC-20));
+}
+function chillHaze(esterMgL,abv,tempC,chillFiltered){
+  var load=esterMgL*(chillFiltered?0.35:1);
+  var sol=esterSolubility(abv,tempC);
+  var precipitated=Math.max(0,load-sol);
+  var turbidity=precipitated*0.9;                 /* NTU, 示意 */
+  var flocRisk=precipitated>60&&tempC<8?"高":precipitated>25?"中":precipitated>5?"低":"無";
+  return {esterLoad:load,solubility:sol,precipitated:precipitated,
+    turbidityNTU:turbidity,flocRisk:flocRisk,
+    haze:precipitated>5};
+}
+/* Aroma release (micelle/interface) 示意模型:
+   headspace factor peaks at moderate dilution; total aroma also dilutes. */
+function aromaRelease(abv){
+  if(abv<=0)return 0;
+  var peak=24,sigma=17;
+  var interfaceFactor=Math.exp(-Math.pow(abv-peak,2)/(2*sigma*sigma));
+  return interfaceFactor;                          /* 0..1, peak at 24% ABV */
+}
+function aromaHeadspace(abvFrom,abvTo){
+  /* relative headspace vs drinking neat at abvFrom: release up, amount down */
+  if(abvTo<=0)return 0;
+  return (aromaRelease(abvTo)/Math.max(0.0001,aromaRelease(abvFrom)))*(abvTo/abvFrom);
+}
+function optimalAromaAbv(abvFrom){
+  var best=abvFrom,bestV=-1;
+  for(var a=5;a<=abvFrom;a+=0.5){
+    var v=aromaHeadspace(abvFrom,a);
+    if(v>bestV){bestV=v;best=a;}
+  }
+  return {abv:best,relative:bestV};
+}
+/* apparent ABV temperature correction, approx -0.35 %ABV per +10C reading error 示意 */
+function apparentAbv(trueAbv,tempC){return trueAbv-0.035*(tempC-20)*(trueAbv/40);}
+window.__app={DENSITY_TABLE:DENSITY_TABLE,RHO_ETHANOL:RHO_ETHANOL,RHO_WATER:RHO_WATER,
+  densityFromMassFrac:densityFromMassFrac,abvFromMassFrac:abvFromMassFrac,
+  massFracFromAbv:massFracFromAbv,densityFromAbv:densityFromAbv,
+  waterIdealMl:waterIdealMl,dilute:dilute,esterSolubility:esterSolubility,
+  chillHaze:chillHaze,aromaRelease:aromaRelease,aromaHeadspace:aromaHeadspace,
+  optimalAromaAbv:optimalAromaAbv,apparentAbv:apparentAbv};
+
+/* ---------- UI ---------- */
+var state={volumeMl:700,abvFrom:63.5,abvTo:46,esterMgL:120,tempC:5,chillFiltered:0};
+var CONTROLS=[
+ ["volumeMl","原酒體積 (mL)",100,5000,50,function(v){return v+" mL";}],
+ ["abvFrom","原酒濃度 (%ABV)",40,75,0.5,function(v){return v+"%";}],
+ ["abvTo","目標濃度 (%ABV)",15,65,0.5,function(v){return v+"%";}],
+ ["esterMgL","脂肪酸乙酯含量 (mg/L)",0,300,5,function(v){return v+" mg/L";}],
+ ["tempC","飲用／儲存溫度 (°C)",-5,30,1,function(v){return v+" °C";}],
+ ["chillFiltered","冷凝過濾（0=否 1=是）",0,1,1,function(v){return +v?"是":"否";}]
+];
+var PRESETS=[
+ ["原桶強度→46%",{volumeMl:700,abvFrom:63.5,abvTo:46,esterMgL:120,tempC:20,chillFiltered:0}],
+ ["降至 40% 商業裝瓶",{volumeMl:1000,abvFrom:63.5,abvTo:40,esterMgL:120,tempC:20,chillFiltered:1}],
+ ["杯中加水品飲",{volumeMl:50,abvFrom:46,abvTo:35,esterMgL:90,tempC:20,chillFiltered:0}],
+ ["冰鎮冷霧測試",{volumeMl:700,abvFrom:46,abvTo:43,esterMgL:160,tempC:2,chillFiltered:0}]
+];
+function el(id){return document.getElementById(id);}
+function fmt(x,d){return (+x).toFixed(d==null?1:d);}
+function build(){
+  var wrap=el("controls");
+  CONTROLS.forEach(function(c){
+    var lab=document.createElement("label");
+    lab.innerHTML=c[1]+" <b id='v-"+c[0]+"'></b>";
+    var inp=document.createElement("input");
+    inp.type="range";inp.min=c[2];inp.max=c[3];inp.step=c[4];inp.value=state[c[0]];
+    inp.id="in-"+c[0];inp.setAttribute("aria-label",c[1]);
+    inp.addEventListener("input",function(){state[c[0]]=+inp.value;render();});
+    lab.appendChild(inp);wrap.appendChild(lab);
+  });
+  var pw=el("presets");
+  PRESETS.forEach(function(pr){
+    var b=document.createElement("button");b.textContent=pr[0];
+    b.addEventListener("click",function(){
+      Object.keys(pr[1]).forEach(function(k){state[k]=pr[1][k];
+        var i=el("in-"+k);if(i)i.value=state[k];});render();});
+    pw.appendChild(b);
+  });
+}
+function lineChart(id,series,xlab,markerX){
+  try{var cv=el(id);if(!cv||!cv.getContext)return;var ctx=cv.getContext("2d");if(!ctx)return;
+    var W=cv.width,H=cv.height;ctx.clearRect(0,0,W,H);
+    var xs=[],ys=[];
+    series.forEach(function(s){s.pts.forEach(function(p){xs.push(p[0]);ys.push(p[1]);});});
+    var xmin=Math.min.apply(null,xs),xmax=Math.max.apply(null,xs);
+    var ymax=Math.max.apply(null,ys.concat([0.001]))*1.12;
+    ctx.strokeStyle="#33465c";ctx.beginPath();
+    ctx.moveTo(48,12);ctx.lineTo(48,H-34);ctx.lineTo(W-14,H-34);ctx.stroke();
+    ctx.fillStyle="#a9bfd1";ctx.font="13px sans-serif";ctx.textAlign="center";
+    ctx.fillText(xlab,W/2,H-10);
+    ctx.fillText(fmt(ymax/1.12,ymax<3?2:0),26,22);
+    series.forEach(function(s){
+      ctx.strokeStyle=s.color;ctx.lineWidth=2.5;ctx.beginPath();
+      s.pts.forEach(function(p,i){
+        var x=48+(W-62)*((p[0]-xmin)/(xmax-xmin||1));
+        var y=(H-34)-(H-56)*(p[1]/ymax);
+        if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);});
+      ctx.stroke();});
+    if(markerX!=null&&markerX>=xmin&&markerX<=xmax){
+      var x=48+(W-62)*((markerX-xmin)/(xmax-xmin||1));
+      ctx.strokeStyle="#eaf2f8";ctx.setLineDash([5,5]);ctx.beginPath();
+      ctx.moveTo(x,12);ctx.lineTo(x,H-34);ctx.stroke();ctx.setLineDash([]);}
+  }catch(e){}
+}
+function render(){
+  CONTROLS.forEach(function(c){var s=el("v-"+c[0]);if(s)s.textContent=c[5](state[c[0]]);});
+  var r=dilute(state.volumeMl,state.abvFrom,state.abvTo);
+  el("kpis").innerHTML=
+    [["需加水（實際）",fmt(r.waterMl)+" mL"],["理想公式加水",fmt(r.waterIdealMl)+" mL"],
+     ["最終體積",fmt(r.finalVolumeMl)+" mL"],["體積收縮",fmt(r.contractionMl)+" mL"],
+     ["收縮率",fmt(r.contractionPct,2)+"%"],["純乙醇（守恆）",fmt(r.ethanolMl)+" mL"]]
+    .map(function(k){return "<div class='kpi'><div class='v'>"+k[1]+"</div><div class='k'>"+k[0]+"</div></div>";}).join("");
+  el("verdict").innerHTML=r.waterMl>0?
+    "把 "+fmt(state.volumeMl,0)+" mL、"+state.abvFrom+"% 的酒降到 "+state.abvTo+
+    "%：加入約 <b>"+fmt(r.waterMl)+" mL</b> 水，混合後只有 "+fmt(r.finalVolumeMl)+
+    " mL——比兩者相加少了 <b>"+fmt(r.contractionMl)+" mL</b>（體積收縮）。若照理想公式加水，實際濃度會略高於目標。":
+    "<span class='warn'>目標濃度需低於原酒濃度才能加水降度。</span>";
+  el("tableWrap").innerHTML="<table><tr><th>項目</th><th>原酒</th><th>加水</th><th>混合後</th></tr>"+
+    "<tr><td>體積 mL</td><td>"+fmt(state.volumeMl)+"</td><td>"+fmt(r.waterMl)+"</td><td><b>"+fmt(r.finalVolumeMl)+"</b></td></tr>"+
+    "<tr><td>質量 g</td><td>"+fmt(r.massFromG)+"</td><td>"+fmt(r.waterMassG)+"</td><td>"+fmt(r.massFinalG)+"</td></tr>"+
+    "<tr><td>密度 g/mL</td><td>"+fmt(r.densityFrom,4)+"</td><td>"+fmt(RHO_WATER,4)+"</td><td>"+fmt(r.densityTo,4)+"</td></tr>"+
+    "<tr><td>濃度 %ABV</td><td>"+state.abvFrom+"</td><td>0</td><td><b>"+r.abvTo+"</b></td></tr></table>"+
+    "<p class='note'>酒精計溫度示意：若在 "+state.tempC+"°C 量測，表觀讀值約 "+fmt(apparentAbv(r.abvTo,state.tempC),2)+"%（未校正）。</p>";
+  /* contraction curve */
+  var pts=[];
+  for(var a=15;a<state.abvFrom;a+=1){
+    pts.push([a,dilute(1000,state.abvFrom,a).contractionMl]);}
+  if(pts.length)lineChart("chartContract",[{color:"#4db6d9",pts:pts}],
+    "目標濃度 %ABV（每公升原酒的收縮 mL）",state.abvTo);
+  /* haze */
+  var hz=chillHaze(state.esterMgL,r.abvTo,state.tempC,!!state.chillFiltered);
+  el("hazeKpis").innerHTML=
+    [["酯含量（過濾後）",fmt(hz.esterLoad,0)+" mg/L"],["溶解上限",fmt(hz.solubility,0)+" mg/L"],
+     ["析出量",fmt(hz.precipitated,0)+" mg/L"],["濁度（示意）",fmt(hz.turbidityNTU,0)+" NTU"],
+     ["絮狀沉澱風險",hz.flocRisk],["狀態",hz.haze?"冷霧形成":"清澈"]]
+    .map(function(k){return "<div class='kpi'><div class='v'>"+k[1]+"</div><div class='k'>"+k[0]+"</div></div>";}).join("");
+  var hpts=[];
+  for(var t=-5;t<=30;t+=1){
+    hpts.push([t,chillHaze(state.esterMgL,r.abvTo,t,!!state.chillFiltered).turbidityNTU]);}
+  lineChart("chartHaze",[{color:"#e0a33c",pts:hpts}],"溫度 °C（濁度 NTU，示意）",state.tempC);
+  /* aroma */
+  var apts=[],rpts=[];
+  for(var ab=5;ab<=70;ab+=1){apts.push([ab,aromaRelease(ab)]);
+    if(ab<=state.abvFrom)rpts.push([ab,aromaHeadspace(state.abvFrom,ab)]);}
+  lineChart("chartAroma",[{color:"#4db6d9",pts:apts},{color:"#e0a33c",pts:rpts}],
+    "濃度 %ABV（藍=介面釋放因子，橘=相對頂空香氣）",r.abvTo);
+  var opt=optimalAromaAbv(state.abvFrom);
+  el("aromaNote").textContent="示意模型：由 "+state.abvFrom+"% 降至約 "+opt.abv+
+    "% 時相對頂空香氣最高（約為純飲的 ×"+fmt(opt.relative,2)+"）；目前目標 "+r.abvTo+
+    "% 的相對值為 ×"+fmt(aromaHeadspace(state.abvFrom,r.abvTo),2)+"。";
+  window.__app.state=state;window.__app.lastResult=r;window.__app.lastHaze=hz;
+}
+build();render();
+</script>
+</body>
+</html>
